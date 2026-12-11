@@ -1,0 +1,67 @@
+name: 建置 IPA
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安裝工具
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/pip install pillow
+
+      - name: 以程式繪製 App 圖示
+        run: .venv/bin/python tools/make_icon.py Drawnya/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+
+      - name: 產生 Xcode 專案
+        run: xcodegen generate
+
+      - name: 建置（不簽章）
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild archive \
+            -project Drawnya.xcodeproj \
+            -scheme Drawnya \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Drawnya.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee build/xcodebuild.log | tail -n 80
+        env:
+          NSUnbufferedIO: "YES"
+
+      - name: 封裝成 IPA
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Drawnya.xcarchive/Products/Applications/Drawnya.app Payload/
+          zip -qry Drawnya.ipa Payload
+
+      - name: 上傳 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Drawnya-ipa
+          path: Drawnya.ipa
+
+      - name: 上傳建置紀錄
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+
+      - name: 發佈（標籤 v*）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Drawnya.ipa
