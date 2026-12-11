@@ -231,7 +231,9 @@ final class CanvasModel: ObservableObject {
         localSession = nil
         if let rec = rec {
             records[rec.id] = rec
-            if let layer = doc.layer(rec.layerID), let r = rec.apply(to: layer, useAfter: false) { invalidate(r) }
+            if let layer = doc.layer(rec.layerID), let r = rec.apply(to: layer, useAfter: false) {
+                invalidate(CGRect(x: r.x0, y: r.y0, width: r.x1 - r.x0 + 1, height: r.y1 - r.y0 + 1))
+            }
             emit(.undo(id: rec.id))
             records[rec.id] = nil
         }
