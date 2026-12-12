@@ -195,6 +195,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
             addGestureRecognizer(g)
         }
         pan.allowedScrollTypesMask = [.continuous]
+        pan.minimumNumberOfTouches = 2
         pan.maximumNumberOfTouches = 2
         addGestureRecognizer(hover)
 
@@ -362,8 +363,8 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
     // MARK: 手勢（移動、縮放、旋轉）
 
     func syncInputMode() {
-        // 手指作畫：兩指移動；觸控筆作畫：一指就能移動
-        pan.minimumNumberOfTouches = model.inputMode == .finger ? 2 : 1
+        // 單指（或觸控筆）一律用來畫線，只有兩指一起移動才會移動畫布
+        pan.minimumNumberOfTouches = 2
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
     }
 
