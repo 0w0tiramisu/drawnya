@@ -6,6 +6,7 @@ enum DIconKind: String, CaseIterable {
     case eye, eyeOff, chevronLeft, chevronUp, chevronDown, close, check
     case user, ban, download, sliders, bluetooth, network, hash, image
     case palette, map, stylus, finger, home, leave, frame, nib
+    case gear, lock, share, upload, more, blend, picker, globe
 }
 
 private let iconPaths: [DIconKind: String] = [
@@ -40,6 +41,14 @@ private let iconPaths: [DIconKind: String] = [
     .home: "M 4 11 L 12 4 L 20 11 M 6 9.5 L 6 19.5 L 18 19.5 L 18 9.5",
     .leave: "M 10 5 L 6.5 5 C 5.1 5 4 6.1 4 7.5 L 4 16.5 C 4 17.9 5.1 19 6.5 19 L 10 19 M 14 8 L 18 12 L 14 16 M 18 12 L 9.5 12",
     .frame: "R 3.5 3.5 17 17 4 R 7.5 7.5 9 9 2",
+    .gear: "O 12 12 3 O 12 12 6.8 M 12 2.5 L 12 5.2 M 12 18.8 L 12 21.5 M 2.5 12 L 5.2 12 M 18.8 12 L 21.5 12 M 5.3 5.3 L 7.2 7.2 M 16.8 16.8 L 18.7 18.7 M 18.7 5.3 L 16.8 7.2 M 7.2 16.8 L 5.3 18.7",
+    .lock: "R 5 10.5 14 10 2.5 M 8 10.5 L 8 8 C 8 5.5 9.8 4 12 4 C 14.2 4 16 5.5 16 8 L 16 10.5 O 12 15.5 1.2",
+    .share: "M 12 14 L 12 3.5 M 8 7 L 12 3.5 L 16 7 M 8.5 11 L 6.5 11 C 5.1 11 4 12.1 4 13.5 L 4 18 C 4 19.4 5.1 20.5 6.5 20.5 L 17.5 20.5 C 18.9 20.5 20 19.4 20 18 L 20 13.5 C 20 12.1 18.9 11 17.5 11 L 15.5 11",
+    .upload: "M 12 15 L 12 4 M 7.5 8.5 L 12 4 L 16.5 8.5 M 4.5 15.5 L 4.5 18 C 4.5 19.1 5.4 20 6.5 20 L 17.5 20 C 18.6 20 19.5 19.1 19.5 18 L 19.5 15.5",
+    .more: "O 6 12 1.1 O 12 12 1.1 O 18 12 1.1",
+    .blend: "M 12 3 C 12 3 5.5 10 5.5 14.5 C 5.5 18.1 8.4 21 12 21 C 15.6 21 18.5 18.1 18.5 14.5 C 18.5 10 12 3 12 3 Z M 8.5 15 C 10 13.5 11.5 16.5 15.5 14.5",
+    .picker: "M 4 20 L 5 16.5 L 13.2 8.3 L 15.7 10.8 L 7.5 19 Z M 12 9.5 L 14.5 12 M 14.5 5.5 L 18.5 9.5 M 16 4.5 C 17 3.5 19 3.5 20 4.5 C 21 5.5 21 7.5 20 8.5 L 18.5 9.5 L 14.5 5.5 L 16 4.5 Z",
+    .globe: "O 12 12 8.5 M 3.5 12 L 20.5 12 M 12 3.5 C 8.5 7 8.5 17 12 20.5 M 12 3.5 C 15.5 7 15.5 17 12 20.5",
     .nib: "M 12 3 C 11.5 6 7 8 7 12.5 C 7 15.5 10 18 12 21 C 14 18 17 15.5 17 12.5 C 17 8 12.5 6 12 3 Z O 12 12 1.5 M 12 13.5 L 12 21",
 ]
 
@@ -91,7 +100,7 @@ struct IconShape: Shape {
 struct DIcon: View {
     let kind: DIconKind
     var size: CGFloat = 22
-    var color: Color = Theme.parchment
+    var color: Color = Theme.fg
 
     var body: some View {
         IconShape(kind: kind)

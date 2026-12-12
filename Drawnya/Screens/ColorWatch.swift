@@ -65,7 +65,7 @@ struct ColorWatchView: View {
             // 錶殼（金色）
             let outer = Path(ellipseIn: CGRect(x: ox, y: 0, width: size, height: size))
             ctx.fill(outer, with: .linearGradient(
-                Gradient(colors: [Theme.goldLight, Theme.gold, Theme.goldDark]),
+                Gradient(colors: [Theme.silverLight, Theme.silver, Theme.silverDark]),
                 startPoint: CGPoint(x: ox, y: 0), endPoint: CGPoint(x: ox + size, y: size)))
             let innerCase = Path(ellipseIn: CGRect(x: ox + 4 * k, y: 4 * k, width: size - 8 * k, height: size - 8 * k))
             ctx.fill(innerCase, with: .color(Theme.panel))
@@ -94,12 +94,12 @@ struct ColorWatchView: View {
                            style: StrokeStyle(lineWidth: 1.1 * k, lineCap: .round))
             }
             ctx.stroke(Path(ellipseIn: CGRect(x: ox + 8 * k, y: 8 * k, width: size - 16 * k, height: size - 16 * k)),
-                       with: .color(Theme.goldLight.opacity(0.7)), lineWidth: 0.8 * k)
+                       with: .color(Theme.silverLight.opacity(0.7)), lineWidth: 0.8 * k)
 
             // 錶盤
             let dial = Path(ellipseIn: CGRect(x: ox + 30 * k, y: 30 * k, width: size - 60 * k, height: size - 60 * k))
             ctx.fill(dial, with: .color(Theme.panelHigh))
-            ctx.stroke(dial, with: .color(Theme.gold.opacity(0.55)), lineWidth: 1 * k)
+            ctx.stroke(dial, with: .color(Theme.silver.opacity(0.55)), lineWidth: 1 * k)
 
             // 刻度：2–10 點，1 點與 11 點是端點
             for i in 2...10 {
@@ -108,7 +108,7 @@ struct ColorWatchView: View {
                 var tk = Path()
                 tk.move(to: Pp(r1, a))
                 tk.addLine(to: Pp(68, a))
-                ctx.stroke(tk, with: .color(Theme.parchment.opacity(0.55)),
+                ctx.stroke(tk, with: .color(Theme.fg.opacity(0.55)),
                            style: StrokeStyle(lineWidth: 1.2 * k, lineCap: .round))
             }
             let darkDot = Pp(64, 330)
@@ -116,12 +116,12 @@ struct ColorWatchView: View {
             ctx.fill(Path(ellipseIn: CGRect(x: darkDot.x - 2.4 * k, y: darkDot.y - 2.4 * k, width: 4.8 * k, height: 4.8 * k)),
                      with: .color(Color.black))
             ctx.stroke(Path(ellipseIn: CGRect(x: darkDot.x - 2.4 * k, y: darkDot.y - 2.4 * k, width: 4.8 * k, height: 4.8 * k)),
-                       with: .color(Theme.parchmentDim), lineWidth: 0.9 * k)
+                       with: .color(Theme.fgDim), lineWidth: 0.9 * k)
             ctx.fill(Path(ellipseIn: CGRect(x: lightDot.x - 2.4 * k, y: lightDot.y - 2.4 * k, width: 4.8 * k, height: 4.8 * k)),
                      with: .color(Color.white))
 
             // 短針軌跡
-            ctx.stroke(arc(54, phiMin, phiMax), with: .color(Theme.parchment.opacity(0.28)),
+            ctx.stroke(arc(54, phiMin, phiMax), with: .color(Theme.fg.opacity(0.28)),
                        style: StrokeStyle(lineWidth: 1 * k, lineCap: .round, dash: [0.1 * k, 3 * k]))
 
             // 長針（固定在 12 點，指著目前色相）
@@ -129,8 +129,8 @@ struct ColorWatchView: View {
             longHand.move(to: P(98.9, 117)); longHand.addLine(to: P(101.1, 117))
             longHand.addLine(to: P(100.7, 34)); longHand.addLine(to: P(100, 12))
             longHand.addLine(to: P(99.3, 34)); longHand.closeSubpath()
-            ctx.fill(longHand, with: .color(Theme.parchmentDim))
-            ctx.stroke(longHand, with: .color(Theme.parchment.opacity(0.9)),
+            ctx.fill(longHand, with: .color(Theme.fgDim))
+            ctx.stroke(longHand, with: .color(Theme.fg.opacity(0.9)),
                        style: StrokeStyle(lineWidth: 1.2 * k, lineJoin: .round))
 
             // 短針
@@ -143,24 +143,24 @@ struct ColorWatchView: View {
             shortHand.move(to: rot(98.5, 110)); shortHand.addLine(to: rot(101.5, 110))
             shortHand.addLine(to: rot(100.8, 51)); shortHand.addLine(to: rot(99.2, 51))
             shortHand.closeSubpath()
-            ctx.fill(shortHand, with: .color(Theme.parchmentDim))
-            ctx.stroke(shortHand, with: .color(Theme.parchment.opacity(0.9)),
+            ctx.fill(shortHand, with: .color(Theme.fgDim))
+            ctx.stroke(shortHand, with: .color(Theme.fg.opacity(0.9)),
                        style: StrokeStyle(lineWidth: 1.2 * k, lineJoin: .round))
             let bead = rot(100, 46)
             let beadRect = CGRect(x: bead.x - 5.6 * k, y: bead.y - 5.6 * k, width: 11.2 * k, height: 11.2 * k)
-            ctx.fill(Path(ellipseIn: beadRect), with: .color(Theme.parchment))
-            ctx.stroke(Path(ellipseIn: beadRect), with: .color(Theme.goldDark), lineWidth: 1.4 * k)
+            ctx.fill(Path(ellipseIn: beadRect), with: .color(Theme.fg))
+            ctx.stroke(Path(ellipseIn: beadRect), with: .color(Theme.silverDark), lineWidth: 1.4 * k)
 
             // 中心
             let capRect = CGRect(x: center.x - 6.4 * k, y: center.y - 6.4 * k, width: 12.8 * k, height: 12.8 * k)
             ctx.fill(Path(ellipseIn: capRect), with: .color(cur.color))
-            ctx.stroke(Path(ellipseIn: capRect), with: .color(Theme.parchment), lineWidth: 1.5 * k)
+            ctx.stroke(Path(ellipseIn: capRect), with: .color(Theme.fg), lineWidth: 1.5 * k)
 
             // 彩度滑桿（右側弧形，上 = 鮮豔、下 = 灰）
             let track = arc(satR, satA0, satA1)
             ctx.stroke(track, with: .color(Theme.ink),
                        style: StrokeStyle(lineWidth: 10.5 * k, lineCap: .round))
-            ctx.stroke(track, with: .color(Theme.gold.opacity(0.6)),
+            ctx.stroke(track, with: .color(Theme.silver.opacity(0.6)),
                        style: StrokeStyle(lineWidth: 11.5 * k, lineCap: .round))
             ctx.stroke(track, with: .color(Theme.ink),
                        style: StrokeStyle(lineWidth: 9.5 * k, lineCap: .round))
@@ -172,8 +172,8 @@ struct ColorWatchView: View {
                        style: StrokeStyle(lineWidth: 6.6 * k, lineCap: .round))
             let sb = Pp(satR, satAngle(s))
             let sbRect = CGRect(x: sb.x - 6.6 * k, y: sb.y - 6.6 * k, width: 13.2 * k, height: 13.2 * k)
-            ctx.fill(Path(ellipseIn: sbRect), with: .color(Theme.parchment))
-            ctx.stroke(Path(ellipseIn: sbRect), with: .color(Theme.goldDark), lineWidth: 1.6 * k)
+            ctx.fill(Path(ellipseIn: sbRect), with: .color(Theme.fg))
+            ctx.stroke(Path(ellipseIn: sbRect), with: .color(Theme.silverDark), lineWidth: 1.6 * k)
         }
         .frame(width: W, height: size)
         .contentShape(Rectangle())

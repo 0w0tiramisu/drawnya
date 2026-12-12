@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 enum Tool: String {
-    case brush, eraser, bucket
+    case brush, eraser, bucket, blend, picker
 }
 
 enum InputMode: String {
@@ -33,11 +33,15 @@ private struct LayerMeta {
 final class CanvasModel: ObservableObject {
     let doc: Doc
     let room: Room?
+    var meta: CanvasMeta
 
     @Published var tool: Tool = .brush
     @Published var brush = BrushSettings()
     @Published var eraser = BrushSettings(kind: .pen, size: 24, opacity: 1, smoothing: true,
                                           smoothStrength: 0.5, antialias: true, pressure: true)
+    @Published var blend = BrushSettings(kind: .pen, size: 40, opacity: 0.6, smoothing: false,
+                                         smoothStrength: 0.4, antialias: true, pressure: true)
+    @Published var blendMode: BlendMode = .blur
     @Published var fill = FillSettings()
     @Published var inputMode: InputMode {
         didSet { UserDefaults.standard.set(inputMode.rawValue, forKey: "drawnya.input") }
@@ -54,18 +58,22 @@ final class CanvasModel: ObservableObject {
     @Published var toast: String? = nil
 
     var viewScale: CGFloat = 1
-    var peerCursor: PeerCursor? = nil
+    /// 其他成員的筆尖位置（以裝置代號分開）
+    var peerCursors: [String: PeerCursor] = [:]
     weak var canvasView: CanvasUIView?
 
     // 本機筆劃
-    private var localSession: StrokeSession?
+    private var localSession: PaintSession?
+    private var localID = ""
+    private var lastTime: TimeInterval = 0
+    private var speedEMA: Double = 0
     private var activeSettings = BrushSettings()
     private var smoothPos = CGPoint.zero
     private var lastRaw = CGPoint.zero
     private var smoothP: Float = 1
     private var pendingPts: [Float] = []
     private var flushTimer: Timer?
-    private var remoteSessions: [String: StrokeSession] = [:]
+    private var remoteSessions: [String: PaintSession] = [:]
 
     // 復原
     private var records: [String: HistoryRecord] = [:]
@@ -74,25 +82,27 @@ final class CanvasModel: ObservableObject {
     private var peerOrder: [String] = []
 
     // 連線同步
-    private var syncing = false
-    private var deferred: [Msg] = []
     private var lastCursorSent: TimeInterval = 0
     private var cursorHideWork: DispatchWorkItem?
     private var lastPropsSent: TimeInterval = 0
 
-    init(doc: Doc, room: Room?) {
+    init(doc: Doc, room: Room?, meta: CanvasMeta) {
         self.doc = doc
         self.room = room
+        self.meta = meta
         self.activeID = doc.activeID
         let saved = UserDefaults.standard.string(forKey: "drawnya.input") ?? ""
         self.inputMode = InputMode(rawValue: saved) ?? .pencil
         if let r = room {
-            r.onMessage = { [weak self] m in self?.handle(m) }
-            r.onPeerReady = { [weak self] in self?.sendSync() }
-            r.onPeerGone = { [weak self] in
-                self?.peerCursor = nil
-                self?.canvasView?.updatePeerCursor()
-                self?.showToast("對方已離開")
+            r.onMessage = { [weak self] author, m in self?.handle(author, m) }
+            r.onPeerReady = { [weak self] link in self?.sendSync(to: link) }
+            r.onPeerJoined = { [weak self] p in
+                self?.showToast("\(p.name) 加入了房間")
+            }
+            r.onPeerLeft = { [weak self] p in
+                self?.peerCursors[p.deviceID] = nil
+                self?.canvasView?.updatePeerCursors()
+                self?.showToast("\(p.name) 已離開")
             }
         }
     }
@@ -124,12 +134,11 @@ final class CanvasModel: ObservableObject {
     // MARK: 送出
 
     private func emit(_ m: Msg) {
-        guard let r = room else { return }
-        if syncing { deferred.append(m) } else { r.send(m) }
+        room?.send(m)
     }
 
-    func sendSync() {
-        syncing = true
+    /// 房主：把目前的畫布傳給剛加入的成員。傳送期間其他人的筆劃由房間先暫存，傳完再補上。
+    func sendSync(to link: String) {
         var metas: [LayerMeta] = []
         for l in doc.layers {
             metas.append(LayerMeta(id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, image: l.makeImage()))
@@ -145,43 +154,72 @@ final class CanvasModel: ObservableObject {
             let snap = DocSnapshot(width: w, height: h, layers: ls, activeID: aid)
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.room?.send(.sync(snap))
-                self.syncing = false
-                for m in self.deferred { self.room?.send(m) }
-                self.deferred.removeAll()
+                self.room?.deliverSync(snap, to: link)
             }
         }
     }
 
-    // MARK: 本機筆劃
+    // MARK: 本機筆劃（筆刷、橡皮擦、色彩混合）
 
-    func strokeBegin(at p: CGPoint, pressure: Float) {
+    private func settings(for t: Tool) -> BrushSettings {
+        switch t {
+        case .eraser: return eraser
+        case .blend: return blend
+        default: return brush
+        }
+    }
+
+    func strokeBegin(at p: CGPoint, pressure: Float, time: TimeInterval) {
         guard localSession == nil, let layer = doc.active else { return }
-        let s = tool == .eraser ? eraser : brush
-        let erase = (tool == .eraser) || slot == .clear
-        let col = currentColor
-        let header = StrokeHeader(id: UUID().uuidString, layerID: layer.id, kind: s.kind,
-                                  size: Float(s.size), opacity: Float(s.opacity),
-                                  r: col.r, g: col.g, b: col.b, erase: erase, aa: s.antialias)
+        let s = settings(for: tool)
+        let id = UUID().uuidString
+        if tool == .blend {
+            let h = BlendHeader(id: id, layerID: layer.id, mode: blendMode,
+                                size: Float(s.size), strength: Float(s.opacity))
+            localSession = BlendSession(header: h, layer: layer)
+            emit(.blendBegin(h))
+        } else {
+            let erase = (tool == .eraser) || slot == .clear
+            let col = currentColor
+            let h = StrokeHeader(id: id, layerID: layer.id, kind: s.kind,
+                                 size: Float(s.size), opacity: Float(s.opacity),
+                                 r: col.r, g: col.g, b: col.b, erase: erase, aa: s.antialias)
+            localSession = StrokeSession(header: h, layer: layer)
+            emit(.strokeBegin(h))
+        }
+        localID = id
         activeSettings = s
-        localSession = StrokeSession(header: header, layer: layer)
-        emit(.strokeBegin(header))
         smoothPos = p
         lastRaw = p
         smoothP = pressure
+        lastTime = time
+        speedEMA = 0
         addLocalPoint(p, pressure)
         startFlushTimer()
     }
 
-    func strokeMove(_ samples: [(CGPoint, Float)]) {
+    /// 抖動修正：以「拉線」的方式讓筆跡落後於筆尖。
+    /// 落後的距離隨移動速度改變：移動越快修正越多，越慢修正越少；整體再乘上修正強度。
+    func strokeMove(_ samples: [(CGPoint, Float, TimeInterval)]) {
         guard localSession != nil else { return }
         let s = activeSettings
-        for (pt, pr) in samples {
+        let scale = max(viewScale, 0.01)
+        for (pt, pr, ts) in samples {
+            // 速度（螢幕點／秒）
+            let rdx = pt.x - lastRaw.x
+            let rdy = pt.y - lastRaw.y
+            let rawDist = (rdx * rdx + rdy * rdy).squareRoot() * scale
+            let dt = max(ts - lastTime, 0.002)
+            let inst = Double(rawDist) / dt
+            speedEMA = speedEMA * 0.7 + inst * 0.3
+            lastTime = ts
             lastRaw = pt
+
             var target = pt
             var pp = pr
             if s.smoothing {
-                let R = CGFloat(s.smoothStrength) * 34 / max(viewScale, 0.01)
+                let t = CGFloat(min(1, speedEMA / 1500))
+                let R = CGFloat(s.smoothStrength) * 48 * (0.1 + 0.9 * t) / scale
                 let dx = pt.x - smoothPos.x
                 let dy = pt.y - smoothPos.y
                 let d = (dx * dx + dy * dy).squareRoot()
@@ -214,7 +252,7 @@ final class CanvasModel: ObservableObject {
         flushTimer?.invalidate()
         flushTimer = nil
         let rec = session.finish()
-        emit(.strokeEnd(id: session.header.id))
+        emit(.strokeEnd(id: localID))
         localSession = nil
         if let rec = rec { register(rec, mine: true) }
         thumbTick += 1
@@ -227,7 +265,7 @@ final class CanvasModel: ObservableObject {
         flushTimer?.invalidate()
         flushTimer = nil
         let rec = session.finish()
-        emit(.strokeEnd(id: session.header.id))
+        emit(.strokeEnd(id: localID))
         localSession = nil
         if let rec = rec {
             records[rec.id] = rec
@@ -249,9 +287,21 @@ final class CanvasModel: ObservableObject {
     }
 
     private func flushPending() {
-        guard let s = localSession, !pendingPts.isEmpty else { return }
-        emit(.strokePoints(id: s.header.id, pts: pendingPts))
+        guard localSession != nil, !pendingPts.isEmpty else { return }
+        emit(.strokePoints(id: localID, pts: pendingPts))
         pendingPts.removeAll(keepingCapacity: true)
+    }
+
+    // MARK: 吸色器
+
+    /// 吸取畫面上該點的顏色，放進目前選取的顏色（透明色固定不變，選著透明色時改放顏色 1）
+    @discardableResult
+    func pickColor(at p: CGPoint) -> RGB8? {
+        let x = Int(p.x.rounded(.down)), y = Int(p.y.rounded(.down))
+        guard let c = doc.sample(x: x, y: y) else { return nil }
+        if slot == .clear { slot = .first }
+        if slot == .first { color1 = c } else { color2 = c }
+        return c
     }
 
     // MARK: 油漆桶
@@ -310,7 +360,7 @@ final class CanvasModel: ObservableObject {
             }
         } else {
             peerOrder.append(rec.id)
-            while peerOrder.count > 40 {
+            while peerOrder.count > 40 * (Room.maxMembers - 1) {
                 let old = peerOrder.removeFirst()
                 records[old] = nil
             }
@@ -474,10 +524,12 @@ final class CanvasModel: ObservableObject {
 
     // MARK: 收到對方的訊息
 
-    private func handle(_ m: Msg) {
+    private func handle(_ author: String, _ m: Msg) {
         switch m {
         case .strokeBegin(let h):
             if let layer = doc.layer(h.layerID) { remoteSessions[h.id] = StrokeSession(header: h, layer: layer) }
+        case .blendBegin(let h):
+            if let layer = doc.layer(h.layerID) { remoteSessions[h.id] = BlendSession(header: h, layer: layer) }
         case .strokePoints(let id, let pts):
             if let s = remoteSessions[id], let r = s.add(pts) { invalidate(r) }
         case .strokeEnd(let id):
@@ -505,8 +557,8 @@ final class CanvasModel: ObservableObject {
                 layersChanged()
             }
         case .cursor(let x, let y, let visible):
-            peerCursor = PeerCursor(x: CGFloat(x), y: CGFloat(y), visible: visible)
-            canvasView?.updatePeerCursor()
+            peerCursors[author] = PeerCursor(x: CGFloat(x), y: CGFloat(y), visible: visible)
+            canvasView?.updatePeerCursors()
         default:
             break
         }

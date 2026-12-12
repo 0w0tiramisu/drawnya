@@ -98,7 +98,7 @@ struct StrokeHeader: Codable {
 }
 
 @inline(__always)
-private func noise(_ x: Int, _ y: Int) -> Float {
+func noise(_ x: Int, _ y: Int) -> Float {
     var h = UInt32(truncatingIfNeeded: x) &* 374761393 &+ UInt32(truncatingIfNeeded: y) &* 668265263
     h = (h ^ (h >> 13)) &* 1274126177
     h ^= (h >> 16)

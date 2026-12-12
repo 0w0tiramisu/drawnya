@@ -4,3 +4,5 @@ DerivedData/
 *.ipa
 .venv/
 .DS_Store
+
+node_modules/

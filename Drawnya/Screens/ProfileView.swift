@@ -8,27 +8,27 @@ struct ProfileView: View {
     @State private var frameItem: PhotosPickerItem? = nil
 
     var body: some View {
-        PageShell(title: "個人資料") {
+        PageShell(title: "個人設定") {
             VStack(spacing: 22) {
                 AvatarView(avatar: app.profile.avatar, frame: app.profile.frame, size: 132)
                     .padding(.top, 6)
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("名稱").font(Theme.title(18)).foregroundColor(Theme.parchment)
+                        Text("名稱").font(Theme.title(18)).foregroundColor(Theme.fg)
                         Spacer()
                         Text("\(draft.count) / \(ProfileStore.maxNameLength)")
                             .font(Theme.label(14))
-                            .foregroundColor(Theme.parchmentDim)
+                            .foregroundColor(Theme.fgDim)
                     }
                     TextField("", text: $draft)
                         .font(Theme.title(20))
-                        .foregroundColor(Theme.parchment)
+                        .foregroundColor(Theme.fg)
                         .autocorrectionDisabled(true)
                         .textInputAutocapitalization(.never)
                         .padding(.horizontal, 14).padding(.vertical, 12)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.panelHigh))
-                        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.gold.opacity(0.6), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.silver.opacity(0.6), lineWidth: 1))
                         .onChange(of: draft) { v in
                             let c = ProfileStore.clamp(v)
                             if c != v { draft = c }
@@ -54,12 +54,12 @@ struct ProfileView: View {
     private func imageRow(title: String, icon: DIconKind, item: Binding<PhotosPickerItem?>,
                           hasImage: Bool, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
-            DIcon(kind: icon, size: 24, color: Theme.goldLight)
-            Text(title).font(Theme.title(18)).foregroundColor(Theme.parchment)
+            DIcon(kind: icon, size: 24, color: Theme.silverLight)
+            Text(title).font(Theme.title(18)).foregroundColor(Theme.fg)
             Spacer()
             if hasImage {
                 Button { remove() } label: { Text("移除") }
-                    .buttonStyle(GoldButtonStyle(compact: true))
+                    .buttonStyle(SilverButtonStyle(compact: true))
             }
             PhotosPicker(selection: item, matching: .images) {
                 Text("匯入圖片")
@@ -67,9 +67,9 @@ struct ProfileView: View {
                     .foregroundColor(Theme.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.goldGradient))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.silverGradient))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Theme.goldLight.opacity(0.6), lineWidth: 1.2))
+                        .strokeBorder(Theme.silverLight.opacity(0.6), lineWidth: 1.2))
             }
             .buttonStyle(.plain)
         }
@@ -89,7 +89,7 @@ struct ProfileView: View {
     }
 }
 
-struct BlockListView: View {
+struct PrivacyView: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
@@ -109,28 +109,29 @@ private struct BlockListBody: View {
     }
 
     var body: some View {
-        PageShell(title: "封鎖名單") {
-            VStack(spacing: 12) {
+        PageShell(title: "隱私設定") {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("封鎖名單").font(Theme.title(18)).foregroundColor(Theme.silverLight)
                 if store.list.isEmpty {
                     VStack(spacing: 12) {
-                        DIcon(kind: .ban, size: 44, color: Theme.parchmentDim)
-                        Text("沒有封鎖的使用者").font(Theme.body(16)).foregroundColor(Theme.parchmentDim)
+                        DIcon(kind: .ban, size: 44, color: Theme.fgDim)
+                        Text("沒有封鎖的使用者").font(Theme.body(16)).foregroundColor(Theme.fgDim)
                     }
                     .padding(.top, 50)
                 } else {
                     ForEach(store.list) { p in
                         HStack(spacing: 12) {
-                            DIcon(kind: .user, size: 26, color: Theme.parchmentDim)
+                            DIcon(kind: .user, size: 26, color: Theme.fgDim)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(p.name).font(Theme.title(17)).foregroundColor(Theme.parchment).lineLimit(1)
-                                Text(dateText(p.date)).font(Theme.body(12)).foregroundColor(Theme.parchmentDim)
+                                Text(p.name).font(Theme.title(17)).foregroundColor(Theme.fg).lineLimit(1)
+                                Text(dateText(p.date)).font(Theme.body(12)).foregroundColor(Theme.fgDim)
                             }
                             Spacer()
                             Button { store.unblock(id: p.id) } label: { Text("解除") }
-                                .buttonStyle(GoldButtonStyle(compact: true))
+                                .buttonStyle(SilverButtonStyle(compact: true))
                         }
                         .padding(12)
-                        .goldFrame(radius: 16, inner: false)
+                        .silverFrame(radius: 16, inner: false)
                     }
                 }
             }

@@ -44,10 +44,10 @@ final class ProfileStore: ObservableObject {
         }
         if let l = loaded {
             deviceID = l.deviceID
-            name = l.name
+            name = (l.name == "畫師") ? "使用者" : l.name
         } else {
             deviceID = UUID().uuidString
-            name = "畫師"
+            name = "使用者"
         }
         if let d = try? Data(contentsOf: dir.appendingPathComponent("avatar.png")) { avatar = UIImage(data: d) }
         if let d = try? Data(contentsOf: dir.appendingPathComponent("frame.png")) { frame = UIImage(data: d) }
@@ -144,13 +144,13 @@ struct AvatarView: View {
             if let a = avatar {
                 Image(uiImage: a).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
             } else {
-                DIcon(kind: .user, size: size * 0.5, color: Theme.parchmentDim)
+                DIcon(kind: .user, size: size * 0.5, color: Theme.fgDim)
             }
             if let f = frame {
                 Image(uiImage: f).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
             } else {
-                Circle().strokeBorder(Theme.goldGradient, lineWidth: max(2, size * 0.055))
-                Circle().inset(by: max(3, size * 0.085)).strokeBorder(Theme.gold.opacity(0.4), lineWidth: 0.8)
+                Circle().strokeBorder(Theme.silverGradient, lineWidth: max(2, size * 0.055))
+                Circle().inset(by: max(3, size * 0.085)).strokeBorder(Theme.silver.opacity(0.4), lineWidth: 0.8)
             }
         }
         .frame(width: size, height: size)
@@ -169,7 +169,7 @@ enum AvatarRender {
             let c = ctx.cgContext
             c.saveGState()
             UIBezierPath(ovalIn: rect).addClip()
-            UIColor(red: 0.16, green: 0.125, blue: 0.108, alpha: 1).setFill()
+            Theme.palette.panelHigh.setFill()
             c.fill(rect)
             if let a = avatar { a.draw(in: rect) }
             if let f = frame { f.draw(in: rect) }
@@ -177,7 +177,7 @@ enum AvatarRender {
             if frame == nil {
                 let ring = UIBezierPath(ovalIn: rect.insetBy(dx: side * 0.03, dy: side * 0.03))
                 ring.lineWidth = max(2, side * 0.06)
-                UIColor(red: 0.808, green: 0.659, blue: 0.329, alpha: 1).setStroke()
+                Theme.palette.silver.setStroke()
                 ring.stroke()
             }
         }

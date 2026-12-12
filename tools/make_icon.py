@@ -6,11 +6,11 @@ from PIL import Image, ImageDraw
 S = 4096          # 繪製尺寸（之後縮小到 1024 做平滑）
 U = S / 1000.0    # 以 1000 為單位的座標
 
-BG_TOP = (38, 27, 24)
-BG_BOT = (22, 15, 14)
-GOLD = (206, 168, 84)
-GOLD_LIGHT = (240, 214, 140)
-GOLD_DARK = (150, 114, 44)
+BG_TOP = (58, 58, 60)
+BG_BOT = (36, 36, 38)
+SILVER = (204, 204, 209)
+SILVER_LIGHT = (238, 238, 242)
+SILVER_DARK = (128, 128, 136)
 
 
 def P(x, y):
@@ -39,14 +39,8 @@ def main(out):
         c = tuple(int(BG_TOP[i] * (1 - t) + BG_BOT[i] * t) for i in range(3))
         px.line([(0, y), (S, y)], fill=c)
 
-    # 金色雙層圓角邊框
-    px.rounded_rectangle([70 * U, 70 * U, 930 * U, 930 * U], radius=150 * U, outline=GOLD, width=int(11 * U))
-    px.rounded_rectangle([108 * U, 108 * U, 892 * U, 892 * U], radius=116 * U, outline=GOLD_DARK, width=int(4 * U))
-
-    # 四邊中點的小菱形
-    for cx, cy in ((500, 70), (500, 930), (70, 500), (930, 500)):
-        r = 20
-        px.polygon([P(cx, cy - r), P(cx + r, cy), P(cx, cy + r), P(cx - r, cy)], fill=GOLD, outline=BG_BOT)
+    # 單層細銀框
+    px.rounded_rectangle([90 * U, 90 * U, 910 * U, 910 * U], radius=170 * U, outline=SILVER, width=int(6 * U))
 
     # 筆尖：左側輪廓，右側鏡射（上窄、肩部外擴、向下收成尖端）
     left = []
@@ -55,12 +49,12 @@ def main(out):
     left += cubic((410, 630), (448, 690), (480, 748), (500, 812), 40)[1:]          # 筆尖
     right = [(1000 - x, y) for (x, y) in reversed(left)]
     outline = left + right
-    px.polygon([P(x, y) for x, y in outline], fill=GOLD)
+    px.polygon([P(x, y) for x, y in outline], fill=SILVER)
 
     # 左半亮面
     half = left + [(500, 812), (500, 236)]
     layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(layer).polygon([P(x, y) for x, y in half], fill=GOLD_LIGHT + (110,))
+    ImageDraw.Draw(layer).polygon([P(x, y) for x, y in half], fill=SILVER_LIGHT + (110,))
     img.paste(layer, (0, 0), layer)
     px = ImageDraw.Draw(img)
 
@@ -68,7 +62,7 @@ def main(out):
     px.line([P(500, 512), P(500, 812)], fill=BG_BOT, width=int(9 * U))
     px.ellipse([P(500 - 28, 470 - 28), P(500 + 28, 470 + 28)], fill=BG_BOT)
     # 頸部橫帶
-    px.line([P(430, 300), P(570, 300)], fill=GOLD_DARK, width=int(6 * U))
+    px.line([P(430, 300), P(570, 300)], fill=SILVER_DARK, width=int(6 * U))
 
     img = img.resize((1024, 1024), Image.LANCZOS)
     img.save(out, "PNG")

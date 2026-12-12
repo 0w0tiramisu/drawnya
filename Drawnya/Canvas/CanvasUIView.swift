@@ -12,7 +12,7 @@ final class PeerPointerView: UIView {
         super.init(frame: CGRect(x: 0, y: 0, width: 120, height: 66))
         isUserInteractionEnabled = false
         alpha = 0.4
-        let gold = UIColor(red: 0.808, green: 0.659, blue: 0.329, alpha: 1)
+        let silver = Theme.palette.silver
 
         let p = UIBezierPath()
         p.move(to: CGPoint(x: 60 - 7, y: 38))
@@ -20,9 +20,9 @@ final class PeerPointerView: UIView {
         p.addLine(to: CGPoint(x: 60, y: 52))
         p.close()
         tail.path = p.cgPath
-        tail.fillColor = gold.cgColor
+        tail.fillColor = silver.cgColor
         tail.lineJoin = .round
-        tail.strokeColor = gold.cgColor
+        tail.strokeColor = silver.cgColor
         tail.lineWidth = 2
         layer.addSublayer(tail)
 
@@ -33,7 +33,7 @@ final class PeerPointerView: UIView {
         addSubview(imageView)
 
         nameLabel.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
-        nameLabel.textColor = UIColor(red: 0.937, green: 0.890, blue: 0.784, alpha: 1)
+        nameLabel.textColor = Theme.palette.fg
         nameLabel.textAlignment = .center
         nameLabel.frame = CGRect(x: 0, y: 53, width: 120, height: 13)
         addSubview(nameLabel)
@@ -59,10 +59,10 @@ final class NavigatorView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor(red: 0.118, green: 0.090, blue: 0.080, alpha: 0.92)
+        backgroundColor = Theme.palette.panel.withAlphaComponent(0.92)
         layer.cornerRadius = 12
         layer.borderWidth = 1.5
-        layer.borderColor = UIColor(red: 0.808, green: 0.659, blue: 0.329, alpha: 1).cgColor
+        layer.borderColor = Theme.palette.silver.cgColor
         clipsToBounds = true
         let pan = UIPanGestureRecognizer(target: self, action: #selector(onPan(_:)))
         pan.maximumNumberOfTouches = 1
@@ -130,9 +130,9 @@ final class NavigatorView: UIView {
         path.close()
         c.saveGState()
         c.clip(to: r)
-        UIColor(red: 0.808, green: 0.659, blue: 0.329, alpha: 0.18).setFill()
+        Theme.palette.silver.withAlphaComponent(0.25).setFill()
         path.fill()
-        UIColor(red: 0.62, green: 0.45, blue: 0.14, alpha: 1).setStroke()
+        Theme.palette.silverDark.setStroke()
         path.lineWidth = 2
         path.lineJoinStyle = .round
         path.stroke()
@@ -146,29 +146,50 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
     private var didFit = false
 
     private let navigator = NavigatorView()
-    private let pointer = PeerPointerView()
+    private var pointers: [String: PeerPointerView] = [:]
     private var navDirty = true
     private var navTimer: Timer?
 
     private var strokeTouch: UITouch?
     private var tapStart: CGPoint?
     private var tapTouch: UITouch?
+    private var pickTouch: UITouch?
+    private let pickBadge: UIView = {
+        let v = UIView(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+        v.layer.cornerRadius = 32
+        v.layer.borderWidth = 4
+        v.layer.borderColor = UIColor.white.cgColor
+        v.layer.shadowColor = UIColor.black.cgColor
+        v.layer.shadowOpacity = 0.35
+        v.layer.shadowRadius = 5
+        v.layer.shadowOffset = CGSize(width: 0, height: 2)
+        v.isUserInteractionEnabled = false
+        v.isHidden = true
+        return v
+    }()
 
     private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
     private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
     private lazy var rotate = UIRotationGestureRecognizer(target: self, action: #selector(handleRotate(_:)))
     private lazy var hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
+    private lazy var tap2 = UITapGestureRecognizer(target: self, action: #selector(handleTap2(_:)))
+    private lazy var tap3 = UITapGestureRecognizer(target: self, action: #selector(handleTap3(_:)))
 
     init(model: CanvasModel) {
         self.model = model
         super.init(frame: .zero)
-        backgroundColor = UIColor(red: 0.06, green: 0.045, blue: 0.04, alpha: 1)
+        backgroundColor = Theme.palette.workspace
         isOpaque = true
         clearsContextBeforeDrawing = false
         contentMode = .redraw
         isMultipleTouchEnabled = true
 
-        for g in [pan, pinch, rotate] as [UIGestureRecognizer] {
+        tap2.numberOfTouchesRequired = 2
+        tap3.numberOfTouchesRequired = 3
+        for t in [tap2, tap3] {
+            t.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        }
+        for g in [pan, pinch, rotate, tap2, tap3] as [UIGestureRecognizer] {
             g.delegate = self
             g.cancelsTouchesInView = false
             addGestureRecognizer(g)
@@ -179,8 +200,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
 
         navigator.host = self
         addSubview(navigator)
-        pointer.isHidden = true
-        addSubview(pointer)
+        addSubview(pickBadge)
         syncInputMode()
 
         navTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
@@ -203,7 +223,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
             fitToScreen()
         }
         let size = navigator.preferredSize(canvasW: CGFloat(model.doc.width), canvasH: CGFloat(model.doc.height))
-        let top = safeAreaInsets.top + 72
+        let top = safeAreaInsets.top + 82
         navigator.frame = CGRect(x: bounds.width - size.width - 12 - safeAreaInsets.right, y: top,
                                  width: size.width + 10, height: size.height + 10)
         refreshNavigatorIfNeeded(force: true)
@@ -230,14 +250,14 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
         model.viewScale = currentScale
         setNeedsDisplay()
         navigator.setNeedsDisplay()
-        updatePeerCursor()
+        updatePeerCursors()
     }
 
     // MARK: 繪製
 
     override func draw(_ rect: CGRect) {
         guard let c = UIGraphicsGetCurrentContext() else { return }
-        c.setFillColor(UIColor(red: 0.06, green: 0.045, blue: 0.04, alpha: 1).cgColor)
+        c.setFillColor(Theme.palette.workspace.cgColor)
         c.fill(rect)
 
         let doc = model.doc
@@ -283,7 +303,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
         // 畫布金邊
         c.saveGState()
         c.concatenate(tf)
-        c.setStrokeColor(UIColor(red: 0.808, green: 0.659, blue: 0.329, alpha: 1).cgColor)
+        c.setStrokeColor(Theme.palette.silver.cgColor)
         c.setLineWidth(2 / scale)
         c.stroke(canvasRect.insetBy(dx: -1 / scale, dy: -1 / scale))
         c.restoreGState()
@@ -311,17 +331,32 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
 
     // MARK: 對方的游標
 
-    func updatePeerCursor() {
-        guard let pc = model.peerCursor, pc.visible, let peer = model.room?.peer else {
-            pointer.isHidden = true
-            return
+    func updatePeerCursors() {
+        let peers = model.room?.peers ?? []
+        // 已離開的成員，移除他的指標
+        for (id, v) in pointers where !peers.contains(where: { $0.deviceID == id }) {
+            v.removeFromSuperview()
+            pointers[id] = nil
         }
-        if pointer.superview == nil { addSubview(pointer) }
-        pointer.configure(peer: peer)
-        let p = CGPoint(x: pc.x, y: pc.y).applying(tf)
-        pointer.frame.origin = CGPoint(x: p.x - PeerPointerView.tip.x, y: p.y - PeerPointerView.tip.y)
-        pointer.isHidden = false
-        bringSubviewToFront(pointer)
+        for peer in peers {
+            guard let pc = model.peerCursors[peer.deviceID], pc.visible else {
+                pointers[peer.deviceID]?.isHidden = true
+                continue
+            }
+            let v: PeerPointerView
+            if let e = pointers[peer.deviceID] {
+                v = e
+            } else {
+                v = PeerPointerView()
+                pointers[peer.deviceID] = v
+                addSubview(v)
+            }
+            v.configure(peer: peer)
+            let p = CGPoint(x: pc.x, y: pc.y).applying(tf)
+            v.frame.origin = CGPoint(x: p.x - PeerPointerView.tip.x, y: p.y - PeerPointerView.tip.y)
+            v.isHidden = false
+            bringSubviewToFront(v)
+        }
     }
 
     // MARK: 手勢（移動、縮放、旋轉）
@@ -365,6 +400,24 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
         viewportChanged()
     }
 
+    /// 兩指點一下：復原
+    @objc private func handleTap2(_ g: UITapGestureRecognizer) {
+        guard g.state == .ended, Prefs.shared.tapUndo, !model.isStroking else { return }
+        if model.canUndo {
+            model.undo()
+            model.showToast("復原")
+        }
+    }
+
+    /// 三指點一下：重做
+    @objc private func handleTap3(_ g: UITapGestureRecognizer) {
+        guard g.state == .ended, Prefs.shared.tapRedo, !model.isStroking else { return }
+        if model.canRedo {
+            model.redo()
+            model.showToast("重做")
+        }
+    }
+
     @objc private func handleHover(_ g: UIHoverGestureRecognizer) {
         switch g.state {
         case .began, .changed:
@@ -396,7 +449,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if strokeTouch != nil || tapTouch != nil {
+        if strokeTouch != nil || tapTouch != nil || pickTouch != nil {
             // 手指作畫時，第二根手指落下代表要移動畫面：取消這一筆
             if model.inputMode == .finger {
                 cancelDrawing()
@@ -408,26 +461,45 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
             if model.tool == .bucket {
                 tapTouch = t
                 tapStart = t.location(in: self)
+            } else if model.tool == .picker {
+                pickTouch = t
+                updatePick(t)
             } else {
                 strokeTouch = t
                 let p = canvasPoint(t)
-                model.strokeBegin(at: p, pressure: pressure(of: t))
+                model.strokeBegin(at: p, pressure: pressure(of: t), time: t.timestamp)
                 model.sendCursor(p)
             }
             break
         }
     }
 
+    private func updatePick(_ t: UITouch) {
+        let loc = t.location(in: self)
+        if let c = model.pickColor(at: canvasPoint(t)) {
+            pickBadge.backgroundColor = UIColor(red: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255,
+                                                blue: CGFloat(c.b) / 255, alpha: 1)
+        }
+        var cy = loc.y - 80
+        if cy < 44 { cy = loc.y + 80 }
+        pickBadge.center = CGPoint(x: loc.x, y: cy)
+        pickBadge.isHidden = false
+        bringSubviewToFront(pickBadge)
+    }
+
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         if let st = strokeTouch, touches.contains(st) {
             let list = event?.coalescedTouches(for: st) ?? [st]
-            var samples: [(CGPoint, Float)] = []
+            var samples: [(CGPoint, Float, TimeInterval)] = []
             let inv = tf.inverted()
             for t in list {
-                samples.append((t.location(in: self).applying(inv), pressure(of: t)))
+                samples.append((t.location(in: self).applying(inv), pressure(of: t), t.timestamp))
             }
             model.strokeMove(samples)
             model.sendCursor(canvasPoint(st))
+        }
+        if let pt = pickTouch, touches.contains(pt) {
+            updatePick(pt)
         }
     }
 
@@ -436,6 +508,10 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
             model.strokeEnd()
             strokeTouch = nil
             model.scheduleCursorHide()
+        }
+        if let pt = pickTouch, touches.contains(pt) {
+            pickTouch = nil
+            pickBadge.isHidden = true
         }
         if let tt = tapTouch, touches.contains(tt) {
             let p = tt.location(in: self)
@@ -452,6 +528,10 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
             model.strokeCancel()
             strokeTouch = nil
         }
+        if let pt = pickTouch, touches.contains(pt) {
+            pickTouch = nil
+            pickBadge.isHidden = true
+        }
         if let tt = tapTouch, touches.contains(tt) {
             tapTouch = nil
             tapStart = nil
@@ -465,6 +545,8 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
         }
         tapTouch = nil
         tapStart = nil
+        pickTouch = nil
+        pickBadge.isHidden = true
     }
 }
 

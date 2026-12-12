@@ -33,7 +33,7 @@ struct CanvasScreen: View {
                 Spacer(minLength: 0)
             }
             .padding(.leading, 10)
-            .padding(.top, 74)
+            .padding(.top, 84)
 
             if panel == .layers || panel == .room {
                 HStack {
@@ -44,7 +44,11 @@ struct CanvasScreen: View {
                     }
                 }
                 .padding(.trailing, 10)
-                .padding(.top, 74 + 175)
+                .padding(.top, 84 + 175)
+            }
+
+            if let r = model.room, r.role == .host {
+                JoinRequestOverlay(room: r)
             }
 
             if let t = model.toast {
@@ -52,9 +56,9 @@ struct CanvasScreen: View {
                     Spacer()
                     Text(t)
                         .font(Theme.label(15))
-                        .foregroundColor(Theme.parchment)
+                        .foregroundColor(Theme.fg)
                         .padding(.horizontal, 18).padding(.vertical, 10)
-                        .goldFrame(radius: 14, inner: false)
+                        .silverFrame(radius: 14, inner: false)
                         .padding(.bottom, 28)
                 }
                 .frame(maxWidth: .infinity)
@@ -65,7 +69,7 @@ struct CanvasScreen: View {
             if model.busy {
                 VStack {
                     Spacer()
-                    ProgressView().tint(Theme.goldLight).padding(14).goldFrame(radius: 14, inner: false)
+                    ProgressView().tint(Theme.silverLight).padding(14).silverFrame(radius: 14, inner: false)
                     Spacer().frame(height: 80)
                 }
                 .frame(maxWidth: .infinity)
@@ -74,11 +78,11 @@ struct CanvasScreen: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .animation(.easeOut(duration: 0.15), value: model.toast)
-        .confirmationDialog("離開畫布？", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("離開", role: .destructive) { app.leaveCanvas() }
+        .confirmationDialog("回到主頁面？", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("回到主頁面") { app.leaveCanvas() }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("尚未存成 PNG 的內容會消失。")
+            Text("畫布會自動儲存。")
         }
         .confirmationDialog("儲存畫布為 PNG", isPresented: $showExportChoice, titleVisibility: .visible) {
             Button("存到相簿") { exportToPhotos() }
@@ -93,21 +97,28 @@ struct CanvasScreen: View {
 
     // MARK: 上方列
 
-    private var topBar: some View {
+    private func barItems(spacer: Bool) -> some View {
         HStack(spacing: 8) {
-            IconButton(kind: .home, size: 40) { confirmLeave = true }
+            IconButton(kind: .home, size: 48) { confirmLeave = true }
             if let r = model.room {
                 RoomChip(room: r, active: panel == .room) { toggle(.room) }
             }
-            Spacer(minLength: 4)
-            IconButton(kind: .undo, size: 40, disabled: !model.canUndo) { model.undo() }
-            IconButton(kind: .redo, size: 40, disabled: !model.canRedo) { model.redo() }
-            IconButton(kind: .layers, active: panel == .layers, size: 40) { toggle(.layers) }
-            IconButton(kind: model.inputMode == .pencil ? .stylus : .finger, active: panel == .settings, size: 40) { toggle(.settings) }
-            IconButton(kind: .download, size: 40) { showExportChoice = true }
+            if spacer { Spacer(minLength: 4) }
+            IconButton(kind: .undo, size: 54, disabled: !model.canUndo) { model.undo() }
+            IconButton(kind: .redo, size: 54, disabled: !model.canRedo) { model.redo() }
+            IconButton(kind: .layers, active: panel == .layers, size: 48) { toggle(.layers) }
+            IconButton(kind: model.inputMode == .pencil ? .stylus : .finger, active: panel == .settings, size: 48) { toggle(.settings) }
+            IconButton(kind: .download, size: 48) { showExportChoice = true }
+        }
+    }
+
+    private var topBar: some View {
+        ViewThatFits(in: .horizontal) {
+            barItems(spacer: true)
+            ScrollView(.horizontal, showsIndicators: false) { barItems(spacer: false) }
         }
         .padding(8)
-        .goldFrame(radius: 20)
+        .silverFrame(radius: 20)
     }
 
     private func toggle(_ p: Panel) {
@@ -117,18 +128,24 @@ struct CanvasScreen: View {
     // MARK: 左側工具列
 
     private var toolRail: some View {
+        ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 8) {
-            IconButton(kind: .brush, active: model.tool == .brush, size: 46) { selectTool(.brush) }
-            IconButton(kind: .eraser, active: model.tool == .eraser, size: 46) { selectTool(.eraser) }
-            IconButton(kind: .bucket, active: model.tool == .bucket, size: 46) { selectTool(.bucket) }
+            IconButton(kind: .brush, active: model.tool == .brush, size: 52) { selectTool(.brush) }
+            IconButton(kind: .eraser, active: model.tool == .eraser, size: 52) { selectTool(.eraser) }
+            IconButton(kind: .bucket, active: model.tool == .bucket, size: 52) { selectTool(.bucket) }
+            IconButton(kind: .blend, active: model.tool == .blend, size: 52) { selectTool(.blend) }
+            IconButton(kind: .picker, active: model.tool == .picker, size: 52) { selectTool(.picker) }
             Ornament().frame(width: 36)
             ColorChip(fill: model.color1, selected: model.slot == .first) { chipTap(.first) }
             ColorChip(fill: model.color2, selected: model.slot == .second) { chipTap(.second) }
             ColorChip(fill: nil, selected: model.slot == .clear) { chipTap(.clear) }
-            IconButton(kind: .palette, active: panel == .color, size: 46) { toggle(.color) }
+            IconButton(kind: .palette, active: panel == .color, size: 52) { toggle(.color) }
         }
         .padding(8)
-        .goldFrame(radius: 22)
+        }
+        .frame(maxHeight: 560)
+        .fixedSize(horizontal: false, vertical: true)
+        .silverFrame(radius: 22)
     }
 
     private func selectTool(_ t: Tool) {
@@ -159,6 +176,8 @@ struct CanvasScreen: View {
                     case .brush: BrushPanel(model: model, eraser: false)
                     case .eraser: BrushPanel(model: model, eraser: true)
                     case .bucket: FillPanel(model: model)
+                    case .blend: BlendPanel(model: model)
+                    case .picker: PickerPanel()
                     }
                 case .color:
                     ColorPanel(model: model)
@@ -174,7 +193,7 @@ struct CanvasScreen: View {
         }
         .frame(maxHeight: 560)
         .fixedSize(horizontal: false, vertical: true)
-        .goldFrame(radius: 22)
+        .silverFrame(radius: 22)
     }
 
     // MARK: 匯出
@@ -217,9 +236,10 @@ struct RoomChip: View {
     let action: () -> Void
 
     private var text: String {
-        if let p = room.peer { return p.name }
+        if room.peers.count > 1 { return "\(room.peers.count + 1) 人" }
+        if let p = room.peers.first { return p.name }
         switch room.phase {
-        case .waiting: return room.role == .host ? "代碼 \(room.code)" : "等待中"
+        case .waiting: return room.role == .host ? "等待加入" : "等待中"
         case .searching: return "尋找中"
         case .connecting: return "連線中"
         case .closed: return "已中斷"
@@ -231,22 +251,66 @@ struct RoomChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let p = room.peer {
-                    AvatarView(avatar: p.avatar, frame: p.frame, size: 28)
+                if !room.peers.isEmpty {
+                    HStack(spacing: -10) {
+                        ForEach(Array(room.peers.prefix(3))) { p in
+                            AvatarView(avatar: p.avatar, frame: p.frame, size: 28)
+                        }
+                    }
                 } else {
-                    DIcon(kind: room.kind.icon, size: 20, color: Theme.goldLight)
+                    DIcon(kind: room.kind.icon, size: 20, color: Theme.silverLight)
                 }
                 Text(text)
                     .font(Theme.label(14))
-                    .foregroundColor(Theme.parchment)
+                    .foregroundColor(Theme.fg)
                     .lineLimit(1)
             }
             .padding(.horizontal, 10)
-            .frame(height: 40)
+            .frame(height: 48)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(active ? Theme.panelHigh : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.gold.opacity(active ? 0.9 : 0.4), lineWidth: 1))
+                .strokeBorder(Theme.silver.opacity(active ? 0.9 : 0.4), lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+/// 房主：有人想加入時，在畫面上方跳出的同意／拒絕卡片
+struct JoinRequestOverlay: View {
+    @ObservedObject var room: Room
+
+    var body: some View {
+        VStack {
+            if let r = room.requests.first {
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        AvatarView(avatar: r.info.avatar, frame: r.info.frame, size: 48)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.info.name).font(Theme.title(18)).foregroundColor(Theme.fg).lineLimit(1)
+                            Text(room.requests.count > 1 ? "想加入房間（還有 \(room.requests.count - 1) 位等待）" : "想加入房間")
+                                .font(Theme.body(13)).foregroundColor(Theme.fgDim)
+                        }
+                        Spacer()
+                    }
+                    HStack(spacing: 10) {
+                        Button { room.deny(r.link) } label: { Text("拒絕") }
+                            .buttonStyle(SilverButtonStyle())
+                        Button { room.deny(r.link, block: true) } label: { Text("封鎖") }
+                            .buttonStyle(SilverButtonStyle())
+                        Button { room.approve(r.link) } label: { Text("同意") }
+                            .buttonStyle(SilverButtonStyle(filled: true))
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: 420)
+                .silverFrame(radius: 20)
+                .padding(.top, 76)
+                .transition(.opacity)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.easeOut(duration: 0.15), value: room.requests.count)
     }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "drawnya-relay",
+  "version": "1.0.0",
+  "description": "Drawnya 連線中繼伺服器：只負責在房主和加入者之間轉送資料",
+  "main": "server.js",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

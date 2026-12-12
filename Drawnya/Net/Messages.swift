@@ -8,13 +8,26 @@ struct Hello: Codable {
     var version: Int
 }
 
-/// 連線時雙方交換的所有訊息
+/// 實際在線路上傳送的封包：標明是誰送出的，房主可以原封不動轉給其他人
+struct Packet: Codable {
+    var from: String
+    var msg: Msg
+}
+
+/// 連線時所有人交換的訊息
 enum Msg: Codable {
     case hello(Hello)
     case refused
+    case full
+    case pending      // 房主：已收到你的請求，等待同意
+    case approved
+    case denied
     case bye
+    case peerJoined(Hello)
+    case peerLeft(deviceID: String)
     case sync(DocSnapshot)
     case strokeBegin(StrokeHeader)
+    case blendBegin(BlendHeader)
     case strokePoints(id: String, pts: [Float])
     case strokeEnd(id: String)
     case fill(id: String, params: FillParams)

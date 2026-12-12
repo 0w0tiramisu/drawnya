@@ -48,6 +48,26 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.drawnya.nya</string>
+			<key>UTTypeDescription</key>
+			<string>Drawnya 畫布</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>nya</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>連線作畫時，需要在區域網路上尋找並連接對方的裝置。</string>
 	<key>NSBonjourServices</key>

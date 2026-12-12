@@ -25,32 +25,32 @@ struct BrushPanel: View {
                     Button { settings.wrappedValue.kind = kind } label: {
                         Text(kind.title)
                             .font(Theme.label(14))
-                            .foregroundColor(on ? Theme.ink : Theme.parchment)
+                            .foregroundColor(on ? Theme.ink : Theme.fg)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 14)
                             .background(
                                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(on ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.ink))
+                                    .fill(on ? AnyShapeStyle(Theme.silverGradient) : AnyShapeStyle(Theme.ink))
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .strokeBorder(Theme.gold.opacity(on ? 0.9 : 0.4), lineWidth: 1)
+                                    .strokeBorder(Theme.silver.opacity(on ? 0.9 : 0.4), lineWidth: 1)
                             )
                     }
                     .buttonStyle(.plain)
                 }
             }
-            GoldSlider(title: "尺寸", value: field(\.size), range: 1...300,
+            SilverSlider(title: "尺寸", value: field(\.size), range: 1...300,
                        format: { "\(Int($0.rounded())) px" })
-            GoldSlider(title: "透明度", value: field(\.opacity), range: 0.01...1,
+            SilverSlider(title: "透明度", value: field(\.opacity), range: 0.01...1,
                        format: { "\(Int(($0 * 100).rounded()))%" })
-            GoldToggle(title: "抖動修正", isOn: field(\.smoothing))
+            SilverToggle(title: "抖動修正", isOn: field(\.smoothing))
             if settings.wrappedValue.smoothing {
-                GoldSlider(title: "修正強度", value: field(\.smoothStrength), range: 0...1,
+                SilverSlider(title: "修正強度", value: field(\.smoothStrength), range: 0...1,
                            format: { "\(Int(($0 * 100).rounded()))%" })
             }
-            GoldToggle(title: "消除邊緣鋸齒", isOn: field(\.antialias))
-            GoldToggle(title: "感應筆壓", isOn: field(\.pressure))
+            SilverToggle(title: "消除邊緣鋸齒", isOn: field(\.antialias))
+            SilverToggle(title: "感應筆壓", isOn: field(\.pressure))
         }
     }
 }
@@ -63,16 +63,63 @@ struct FillPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PanelTitle(text: "油漆桶")
-            GoldSlider(title: "顏色誤差值", value: $model.fill.tolerance, range: 0...100,
+            SilverSlider(title: "顏色誤差值", value: $model.fill.tolerance, range: 0...100,
                        format: { "\(Int($0.rounded()))%" })
-            GoldSlider(title: "封閉間隙", value: $model.fill.gap, range: 0...20,
+            SilverSlider(title: "封閉間隙", value: $model.fill.gap, range: 0...20,
                        format: { "\(Int($0.rounded())) px" })
-            GoldSlider(title: "透明度", value: $model.fill.opacity, range: 1...100,
+            SilverSlider(title: "透明度", value: $model.fill.opacity, range: 1...100,
                        format: { "\(Int($0.rounded()))%" })
             VStack(alignment: .leading, spacing: 6) {
-                Text("取樣").font(Theme.label(14)).foregroundColor(Theme.parchment)
-                GoldSegments(items: [(false, "目前圖層"), (true, "全部圖層")], selection: $model.fill.sampleAll)
+                Text("取樣").font(Theme.label(14)).foregroundColor(Theme.fg)
+                SilverSegments(items: [(false, "目前圖層"), (true, "全部圖層")], selection: $model.fill.sampleAll)
             }
+        }
+    }
+}
+
+// MARK: 色彩混合
+
+struct BlendPanel: View {
+    @ObservedObject var model: CanvasModel
+
+    private func field<T>(_ kp: WritableKeyPath<BrushSettings, T>) -> Binding<T> {
+        Binding<T>(
+            get: { model.blend[keyPath: kp] },
+            set: { model.blend[keyPath: kp] = $0 }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PanelTitle(text: "色彩混合")
+            SilverSegments(items: BlendMode.allCases.map { ($0, $0.title) }, selection: $model.blendMode)
+            Text(model.blendMode == .blur ? "把筆刷經過的地方變柔和" : "像毛筆一樣把顏色沿著筆劃拖開混合")
+                .font(Theme.label(13))
+                .foregroundColor(Theme.fgDim)
+            SilverSlider(title: "尺寸", value: field(\.size), range: 1...300,
+                       format: { "\(Int($0.rounded())) px" })
+            SilverSlider(title: "強度", value: field(\.opacity), range: 0.02...1,
+                       format: { "\(Int(($0 * 100).rounded()))%" })
+            SilverToggle(title: "抖動修正", isOn: field(\.smoothing))
+            if model.blend.smoothing {
+                SilverSlider(title: "修正強度", value: field(\.smoothStrength), range: 0...1,
+                           format: { "\(Int(($0 * 100).rounded()))%" })
+            }
+            SilverToggle(title: "感應筆壓", isOn: field(\.pressure))
+        }
+    }
+}
+
+struct PickerPanel: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(text: "吸色器")
+            Text("按住畫布並拖動，放開後顏色會放進目前選取的顏色格。")
+                .font(Theme.label(14))
+                .foregroundColor(Theme.fgDim)
+            Text("選著透明色時，吸到的顏色會放進顏色 1。")
+                .font(Theme.label(14))
+                .foregroundColor(Theme.fgDim)
         }
     }
 }
@@ -107,25 +154,26 @@ struct ColorChip: View {
                 if let f = fill {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(f.color)
                 } else {
-                    CheckerSwatch(size: 38).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    CheckerSwatch(size: 46).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Path { p in
-                        p.move(to: CGPoint(x: 7, y: 31))
-                        p.addLine(to: CGPoint(x: 31, y: 7))
+                        p.move(to: CGPoint(x: 9, y: 37))
+                        p.addLine(to: CGPoint(x: 37, y: 9))
                     }
                     .stroke(Color.red.opacity(0.8), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 46, height: 46)
                 }
             }
-            .frame(width: 38, height: 38)
+            .frame(width: 46, height: 46)
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(selected ? Theme.goldLight : Theme.gold.opacity(0.4), lineWidth: selected ? 2.5 : 1)
+                    .strokeBorder(selected ? Theme.silverLight : Theme.silver.opacity(0.4), lineWidth: selected ? 2.5 : 1)
             )
             .padding(3)
             .overlay(
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(selected ? Theme.gold.opacity(0.55) : Color.clear, lineWidth: 1)
+                    .strokeBorder(selected ? Theme.silver.opacity(0.55) : Color.clear, lineWidth: 1)
             )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -150,16 +198,16 @@ struct ColorPanel: View {
                 if model.slot != .clear {
                     Text(model.currentColor.hex)
                         .font(.system(size: 14, weight: .medium, design: .monospaced))
-                        .foregroundColor(Theme.goldLight)
+                        .foregroundColor(Theme.silverLight)
                 }
             }
             if model.slot == .clear {
                 VStack(spacing: 10) {
                     CheckerSwatch(size: 96).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.gold, lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.silver, lineWidth: 1.5))
                     Text("透明色固定不變，用它畫會擦除，填色會清空區域。")
                         .font(Theme.body(13))
-                        .foregroundColor(Theme.parchmentDim)
+                        .foregroundColor(Theme.fgDim)
                         .multilineTextAlignment(.center)
                 }
                 .padding(.vertical, 8)
@@ -188,7 +236,7 @@ struct LayerRow: View {
             }
             .frame(width: 46, height: 46)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.gold.opacity(0.5), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.silver.opacity(0.5), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 6) {
                 if selected {
@@ -196,9 +244,9 @@ struct LayerRow: View {
                         get: { layer.name },
                         set: { model.updateLayer(layer.id, name: $0) }))
                         .font(Theme.label(14))
-                        .foregroundColor(Theme.parchment)
+                        .foregroundColor(Theme.fg)
                         .textFieldStyle(.plain)
-                    GoldSlider(title: "不透明度",
+                    SilverSlider(title: "不透明度",
                                value: Binding<Double>(
                                 get: { Double(layer.opacity) },
                                 set: { model.updateLayer(layer.id, opacity: Float($0)) }),
@@ -206,7 +254,7 @@ struct LayerRow: View {
                                format: { "\(Int(($0 * 100).rounded()))%" },
                                onEnd: { model.commitLayerProps(layer.id) })
                 } else {
-                    Text(layer.name).font(Theme.label(14)).foregroundColor(Theme.parchment).lineLimit(1)
+                    Text(layer.name).font(Theme.label(14)).foregroundColor(Theme.fg).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -214,15 +262,16 @@ struct LayerRow: View {
                 model.updateLayer(layer.id, visible: !layer.visible)
             } label: {
                 DIcon(kind: layer.visible ? .eye : .eyeOff, size: 22,
-                      color: layer.visible ? Theme.goldLight : Theme.parchmentDim)
-                    .frame(width: 34, height: 34)
+                      color: layer.visible ? Theme.silverLight : Theme.fgDim)
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(selected ? Theme.panelHigh : Theme.ink))
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .strokeBorder(selected ? Theme.goldLight : Theme.gold.opacity(0.25), lineWidth: selected ? 1.6 : 1))
+            .strokeBorder(selected ? Theme.silverLight : Theme.silver.opacity(0.25), lineWidth: selected ? 1.6 : 1))
         .contentShape(Rectangle())
         .onTapGesture { model.setActive(layer.id) }
         .onAppear { reload() }
@@ -241,15 +290,15 @@ struct LayerPanel: View {
             HStack {
                 PanelTitle(text: "圖層")
                 Spacer()
-                IconButton(kind: .plus, size: 36) { model.addLayer() }
-                IconButton(kind: .copy, size: 36) { model.duplicateLayer(model.activeID) }
-                IconButton(kind: .trash, size: 36) { confirmDelete = true }
+                IconButton(kind: .plus, size: 44) { model.addLayer() }
+                IconButton(kind: .copy, size: 44) { model.duplicateLayer(model.activeID) }
+                IconButton(kind: .trash, size: 44) { confirmDelete = true }
             }
             HStack(spacing: 8) {
-                IconButton(kind: .chevronUp, size: 34) { model.moveLayer(model.activeID, by: 1) }
-                IconButton(kind: .chevronDown, size: 34) { model.moveLayer(model.activeID, by: -1) }
+                IconButton(kind: .chevronUp, size: 44) { model.moveLayer(model.activeID, by: 1) }
+                IconButton(kind: .chevronDown, size: 44) { model.moveLayer(model.activeID, by: -1) }
                 Spacer()
-                Text("共 \(model.doc.layers.count) 層").font(Theme.body(13)).foregroundColor(Theme.parchmentDim)
+                Text("共 \(model.doc.layers.count) 層").font(Theme.body(13)).foregroundColor(Theme.fgDim)
             }
             ScrollView {
                 VStack(spacing: 8) {
@@ -271,15 +320,20 @@ struct LayerPanel: View {
 
 struct SettingsPanel: View {
     @ObservedObject var model: CanvasModel
+    @ObservedObject private var prefs = Prefs.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PanelTitle(text: "畫圖感應")
-            GoldSegments(items: [(InputMode.finger, "手指"), (InputMode.pencil, "觸控筆")],
+            SilverSegments(items: [(InputMode.finger, "手指"), (InputMode.pencil, "觸控筆")],
                          selection: $model.inputMode)
             Ornament()
+            PanelTitle(text: "手勢")
+            SilverToggle(title: "兩指點一下：復原", isOn: $prefs.tapUndo)
+            SilverToggle(title: "三指點一下：重做", isOn: $prefs.tapRedo)
+            Ornament()
             Button { model.canvasView?.fitToScreen() } label: { Text("畫布符合畫面") }
-                .buttonStyle(GoldButtonStyle(compact: true))
+                .buttonStyle(SilverButtonStyle(compact: true))
         }
     }
 }
@@ -289,15 +343,18 @@ struct SettingsPanel: View {
 struct RoomPanel: View {
     @ObservedObject var room: Room
     @ObservedObject var model: CanvasModel
-    @State private var confirmBlock = false
+    @State private var blockTarget: PeerInfo? = nil
+    @State private var showCode = false
 
     private var statusText: String {
+        let n = room.peers.count + 1
         switch room.phase {
         case .idle: return "尚未連線"
-        case .waiting: return "等待對方加入"
+        case .waiting: return "等待成員加入（最多 \(Room.maxMembers) 人）"
         case .searching: return "尋找房間中"
         case .connecting: return "連線中"
-        case .connected: return "已連線"
+        case .awaitingApproval: return "等待房主同意"
+        case .connected: return "已連線　\(n) / \(Room.maxMembers) 人"
         case .closed: return "連線已中斷"
         case .failed(let m): return m
         }
@@ -308,44 +365,67 @@ struct RoomPanel: View {
             HStack {
                 PanelTitle(text: "房間")
                 Spacer()
-                DIcon(kind: room.kind.icon, size: 20, color: Theme.goldLight)
-                Text(room.kind.title).font(Theme.label(14)).foregroundColor(Theme.goldLight)
+                DIcon(kind: room.kind.icon, size: 20, color: Theme.silverLight)
+                Text(room.kind.title).font(Theme.label(14)).foregroundColor(Theme.silverLight)
             }
             if room.role == .host {
                 VStack(spacing: 4) {
-                    Text("房間代碼").font(Theme.body(13)).foregroundColor(Theme.parchmentDim)
-                    Text(room.code)
-                        .font(.system(size: 34, weight: .semibold, design: .monospaced))
-                        .foregroundColor(Theme.goldLight)
-                        .tracking(4)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.gold.opacity(0.5), lineWidth: 1))
-            }
-            Text(statusText).font(Theme.label(14)).foregroundColor(Theme.parchment)
-            if let p = room.peer {
-                Ornament()
-                HStack(spacing: 12) {
-                    AvatarView(avatar: p.avatar, frame: p.frame, size: 52)
-                    Text(p.name).font(Theme.title(17)).foregroundColor(Theme.parchment).lineLimit(1)
-                    Spacer()
-                }
-                Button { confirmBlock = true } label: {
-                    HStack(spacing: 8) {
-                        DIcon(kind: .ban, size: 18, color: Theme.parchment)
-                        Text("封鎖對方")
+                    Text("房間代碼").font(Theme.body(13)).foregroundColor(Theme.fgDim)
+                    HStack(spacing: 10) {
+                        Text(showCode ? room.code : "• • • • • •")
+                            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                            .foregroundColor(Theme.silverLight)
+                            .tracking(showCode ? 4 : 0)
+                        Button { showCode.toggle() } label: {
+                            DIcon(kind: showCode ? .eyeOff : .eye, size: 22, color: Theme.fg)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .buttonStyle(GoldButtonStyle(compact: true))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.silver.opacity(0.5), lineWidth: 1))
+                SilverToggle(title: "加入前需要我同意", isOn: $room.requireApproval)
+            }
+            Text(statusText).font(Theme.label(14)).foregroundColor(Theme.fg)
+            if !room.peers.isEmpty {
+                Ornament()
+                ForEach(room.peers) { p in
+                    HStack(spacing: 12) {
+                        AvatarView(avatar: p.avatar, frame: p.frame, size: 46)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(Theme.title(17)).foregroundColor(Theme.fg).lineLimit(1)
+                            if p.isHost {
+                                Text("房主").font(Theme.body(12)).foregroundColor(Theme.fgDim)
+                            }
+                        }
+                        Spacer()
+                        Button { blockTarget = p } label: {
+                            DIcon(kind: .ban, size: 20, color: Theme.fg)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
-        .alert("封鎖這位使用者？", isPresented: $confirmBlock) {
-            Button("封鎖", role: .destructive) { room.blockPeer() }
-            Button("取消", role: .cancel) {}
+        .alert("封鎖這位使用者？", isPresented: Binding(
+            get: { blockTarget != nil },
+            set: { if !$0 { blockTarget = nil } }
+        )) {
+            Button("封鎖", role: .destructive) {
+                if let p = blockTarget { room.blockPeer(p.deviceID) }
+                blockTarget = nil
+            }
+            Button("取消", role: .cancel) { blockTarget = nil }
         } message: {
-            Text("封鎖後會立刻中斷連線，對方的裝置之後也無法與你連線。可以在封鎖名單解除。")
+            Text(room.role == .host
+                 ? "封鎖後對方會被請出房間，他的裝置之後也無法與你連線。可以在封鎖名單解除。"
+                 : "封鎖後你會離開這個房間，他的裝置之後也無法與你連線。可以在封鎖名單解除。")
         }
     }
 }

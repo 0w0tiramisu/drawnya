@@ -193,6 +193,27 @@ final class Doc {
         return c.makeImage()
     }
 
+    /// 取得畫面上某一點合成後的顏色（吸色器用）；完全透明回傳 nil
+    func sample(x: Int, y: Int) -> RGB8? {
+        guard x >= 0, y >= 0, x < width, y < height else { return nil }
+        var r: Float = 0, g: Float = 0, b: Float = 0, a: Float = 0
+        for l in layers where l.visible {
+            let i = (y * width + x) * 4
+            let o = l.opacity
+            let sr = Float(l.data[i]) / 255 * o
+            let sg = Float(l.data[i + 1]) / 255 * o
+            let sb = Float(l.data[i + 2]) / 255 * o
+            let sa = Float(l.data[i + 3]) / 255 * o
+            r = sr + r * (1 - sa)
+            g = sg + g * (1 - sa)
+            b = sb + b * (1 - sa)
+            a = sa + a * (1 - sa)
+        }
+        if a <= 0.001 { return nil }
+        func ch(_ v: Float) -> UInt8 { UInt8(min(255, max(0, (v / a * 255).rounded()))) }
+        return RGB8(r: ch(r), g: ch(g), b: ch(b))
+    }
+
     /// 合成後的像素（預乘 RGBA），油漆桶取樣「全部圖層」時使用
     func compositeBuffer() -> [UInt8] {
         var buf = [UInt8](repeating: 0, count: width * height * 4)
