@@ -69,6 +69,14 @@ final class Room: ObservableObject {
 
     var peer: PeerInfo? { peers.first }
 
+    /// 房間還在運作（等待中、連線中、已連線）
+    var isLive: Bool {
+        switch phase {
+        case .idle, .closed, .failed: return false
+        default: return true
+        }
+    }
+
     /// 通過握手之後的所有繪圖訊息（附上是誰送的）
     var onMessage: ((String, Msg) -> Void)? {
         didSet {

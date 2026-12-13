@@ -451,7 +451,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         if strokeTouch != nil || tapTouch != nil || pickTouch != nil {
-            // 手指作畫時，第二根手指落下代表要移動畫面：取消這一筆
+            // 手指作畫時，第二根手指落下代表要移動畫面：這一筆到此結束（已畫的部分保留）
             if model.inputMode == .finger {
                 cancelDrawing()
             }
@@ -526,7 +526,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         if let st = strokeTouch, touches.contains(st) {
-            model.strokeCancel()
+            model.strokeEnd()
             strokeTouch = nil
         }
         if let pt = pickTouch, touches.contains(pt) {
@@ -541,7 +541,7 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
 
     private func cancelDrawing() {
         if strokeTouch != nil {
-            model.strokeCancel()
+            model.strokeEnd()
             strokeTouch = nil
         }
         tapTouch = nil

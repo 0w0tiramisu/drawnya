@@ -17,6 +17,8 @@ final class AppState: ObservableObject {
     @Published var loading = false
     @Published var errorText: String? = nil
     @Published var backTarget: Screen = .home
+    /// 等使用者確認「會中斷連線」之後才執行的動作
+    @Published var pendingSwitch: (() -> Void)? = nil
 
     private var bag = Set<AnyCancellable>()
 
@@ -38,7 +40,31 @@ final class AppState: ObservableObject {
         screen = s
     }
 
+    /// 還在連線中的畫布（回到主頁面後仍保持連線）
+    var liveModel: CanvasModel? {
+        guard let m = model, let r = m.room, r.isLive else { return nil }
+        return m
+    }
+
+    /// 要開啟其他畫布之前，如果還連著房間，先確認會中斷連線
+    func guardLive(_ action: @escaping () -> Void) {
+        if liveModel != nil { pendingSwitch = action } else { action() }
+    }
+
+    /// 結束目前的連線並儲存畫布
+    func endLive() {
+        guard let m = model else { return }
+        m.shutdown()
+        store.save(doc: m.doc, meta: m.meta)
+        model = nil
+    }
+
+    func resumeLive() {
+        if model != nil { screen = .canvas }
+    }
+
     func openCanvas(_ m: CanvasModel) {
+        if let old = model, old !== m { endLive() }
         model = m
         screen = .canvas
     }
@@ -76,9 +102,18 @@ final class AppState: ObservableObject {
     }
 
     /// 從畫布返回主頁面：先自動儲存
-    func leaveCanvas() {
+    func leaveCanvas(disconnect: Bool = false) {
         guard let m = model else {
             screen = .home
+            return
+        }
+        if !disconnect, let r = m.room, r.isLive {
+            // 保持連線：只儲存，畫布留在背景繼續同步
+            saving = true
+            store.save(doc: m.doc, meta: m.meta) { [weak self] in
+                self?.saving = false
+                self?.screen = .home
+            }
             return
         }
         m.shutdown()
@@ -92,7 +127,7 @@ final class AppState: ObservableObject {
 
     /// 切到背景時自動儲存
     func autosave() {
-        guard screen == .canvas, !saving, let m = model else { return }
+        guard !saving, let m = model else { return }
         var task = UIBackgroundTaskIdentifier.invalid
         task = UIApplication.shared.beginBackgroundTask {
             UIApplication.shared.endBackgroundTask(task)
@@ -159,6 +194,19 @@ struct RootView: View {
         .id(prefs.theme)
         .onChange(of: scenePhase) { phase in
             if phase != .active { app.autosave() }
+        }
+        .alert("要中斷目前的連線嗎？", isPresented: Binding<Bool>(
+            get: { app.pendingSwitch != nil },
+            set: { if !$0 { app.pendingSwitch = nil } })) {
+            Button("中斷連線並繼續", role: .destructive) {
+                let a = app.pendingSwitch
+                app.pendingSwitch = nil
+                app.endLive()
+                a?()
+            }
+            Button("取消", role: .cancel) { app.pendingSwitch = nil }
+        } message: {
+            Text("你還連在一個房間裡，繼續的話會離開那個房間（畫布會先儲存）。")
         }
         .alert("無法完成", isPresented: Binding<Bool>(
             get: { app.errorText != nil },

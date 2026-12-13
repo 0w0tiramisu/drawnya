@@ -23,9 +23,9 @@ struct HomeView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        pill(.plus, "新增畫布") { app.go(.solo) }
-                        pill(.network, "建立連線房間") { app.go(.host) }
-                        pill(.hash, "加入連線房間") { app.go(.join) }
+                        pill(.plus, "新增畫布") { app.guardLive { app.go(.solo) } }
+                        pill(.network, "建立連線房間") { app.guardLive { app.go(.host) } }
+                        pill(.hash, "加入連線房間") { app.guardLive { app.go(.join) } }
                         pill(.gear, "設定") { app.go(.settings) }
                     }
                     .padding(.horizontal, 20)

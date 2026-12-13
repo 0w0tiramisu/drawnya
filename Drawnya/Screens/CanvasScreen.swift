@@ -79,10 +79,17 @@ struct CanvasScreen: View {
         .background(Theme.ink.ignoresSafeArea())
         .animation(.easeOut(duration: 0.15), value: model.toast)
         .confirmationDialog("回到主頁面？", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("回到主頁面") { app.leaveCanvas() }
+            if model.room?.isLive == true {
+                Button("回到主頁面（保持連線）") { app.leaveCanvas() }
+                Button("中斷連線並離開", role: .destructive) { app.leaveCanvas(disconnect: true) }
+            } else {
+                Button("回到主頁面") { app.leaveCanvas() }
+            }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("畫布會自動儲存。")
+            Text(model.room?.isLive == true
+                 ? "畫布會自動儲存。保持連線的話，可以從主頁面最上方回到這張畫布。"
+                 : "畫布會自動儲存。")
         }
         .confirmationDialog("儲存畫布為 PNG", isPresented: $showExportChoice, titleVisibility: .visible) {
             Button("存到相簿") { exportToPhotos() }

@@ -13,13 +13,16 @@ struct GalleryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let m = app.model, m.room != nil {
+                    LiveCanvasCard(model: m, room: m.room!)
+                }
                 HStack {
                     Text("我的畫布").font(Theme.title(20)).foregroundColor(Theme.fg)
                     Text("\(store.items.count)").font(Theme.label(15)).foregroundColor(Theme.fgDim)
                     Spacer()
                     Button { importing = true } label: {
                         HStack(spacing: 8) {
-                            DIcon(kind: .upload, size: 20, color: Theme.fg)
+                            DIcon(kind: .download, size: 20, color: Theme.fg)
                             Text("匯入").font(Theme.label(15)).foregroundColor(Theme.fg)
                         }
                         .padding(.horizontal, 14)
@@ -31,7 +34,7 @@ struct GalleryView: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 14)], spacing: 14) {
                     newCard
-                    ForEach(store.items) { m in
+                    ForEach(store.items.filter { $0.id != app.model?.meta.id || app.model?.room == nil }) { m in
                         card(m)
                     }
                 }
@@ -69,7 +72,7 @@ struct GalleryView: View {
     }
 
     private var newCard: some View {
-        Button { app.go(.solo) } label: {
+        Button { app.guardLive { app.go(.solo) } } label: {
             VStack(spacing: 10) {
                 DIcon(kind: .plus, size: 34, color: Theme.silverLight)
                 Text("新增畫布").font(Theme.label(15)).foregroundColor(Theme.fg)
@@ -87,7 +90,7 @@ struct GalleryView: View {
     }
 
     private func card(_ m: CanvasMeta) -> some View {
-        Button { app.openSaved(m) } label: {
+        Button { app.guardLive { app.openSaved(m) } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 ThumbView(store: store, meta: m)
                     .frame(height: 104)
@@ -182,5 +185,86 @@ struct RenameSheet: View {
         .background(Theme.ink.ignoresSafeArea())
         .onAppear { text = meta.name }
         .presentationDetents([.height(270)])
+    }
+}
+
+
+/// 主頁面最上方：還在連線中的畫布
+struct LiveCanvasCard: View {
+    @EnvironmentObject var app: AppState
+    let model: CanvasModel
+    @ObservedObject var room: Room
+    @State private var confirmEnd = false
+
+    private var statusText: String {
+        let n = room.peers.count + 1
+        switch room.phase {
+        case .waiting: return "等待成員加入"
+        case .searching, .connecting: return "連線中"
+        case .awaitingApproval: return "等待房主同意"
+        case .connected: return "連線中　\(n) / \(Room.maxMembers) 人"
+        default: return "連線已中斷"
+        }
+    }
+
+    private func thumb() -> UIImage? {
+        let w = model.doc.width, h = model.doc.height
+        let s = 260.0 / Double(max(w, h))
+        let tw = max(2, Int(Double(w) * s)), th = max(2, Int(Double(h) * s))
+        guard let cg = model.doc.compositeImage(scaledTo: (tw, th)) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button { app.resumeLive() } label: {
+                HStack(spacing: 14) {
+                    TimelineView(.periodic(from: .now, by: 3)) { _ in
+                        ZStack {
+                            if let img = thumb() {
+                                Image(uiImage: img).resizable().scaledToFit().padding(6)
+                            } else {
+                                DIcon(kind: .image, size: 28, color: Theme.fgDim)
+                            }
+                        }
+                    }
+                    .frame(width: 110, height: 84)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.panelHigh))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            DIcon(kind: room.kind.icon, size: 18, color: Theme.silverLight)
+                            Text(statusText).font(Theme.label(14)).foregroundColor(Theme.silverLight)
+                        }
+                        Text(model.meta.name).font(Theme.title(18)).foregroundColor(Theme.fg).lineLimit(1)
+                        Text("點一下回到畫布").font(Theme.body(12)).foregroundColor(Theme.fgDim)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button { confirmEnd = true } label: {
+                DIcon(kind: .leave, size: 22, color: Theme.fg)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Theme.panel.opacity(0.85)).frame(width: 38, height: 38))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .silverFrame(radius: 18)
+        .alert("中斷連線？", isPresented: $confirmEnd) {
+            Button("中斷連線", role: .destructive) { app.endLive() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("會離開這個房間，畫布已儲存在下方的清單。")
+        }
+        .onAppear { if !room.isLive { app.endLive() } }
+        .onChange(of: room.phase) { _ in
+            if !room.isLive { app.endLive() }
+        }
     }
 }
